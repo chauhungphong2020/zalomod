@@ -1,4 +1,4 @@
-// Lumen — © 2026 chauhungphong2020 — MIT License
+// Dép Lào — © 2026 Châu Phong — MIT License
 //
 // Dashboard UI: dark glass cards over a gradient, plus detail pages.
 
@@ -162,10 +162,94 @@ static void StyleCell(UITableViewCell *c) {
     self.tableView.backgroundView = bg;
     self.tableView.backgroundColor = UIColor.clearColor;
     self.tableView.separatorColor = [UIColor colorWithWhite:1 alpha:0.1];
+    self.tableView.allowsMultipleSelectionDuringEditing = YES;
     [self reload];
+    [self updateBars];
 }
 
-- (void)viewWillDisappear:(BOOL)animated { [super viewWillDisappear:animated]; [_player stop]; }
+- (void)viewWillDisappear:(BOOL)animated { [super viewWillDisappear:animated]; [_player stop]; [self.navigationController setToolbarHidden:YES animated:NO]; }
+
+- (BOOL)tableView:(UITableView *)tv canEditRowAtIndexPath:(NSIndexPath *)ip { return ip.section == 1 && _files.count > 0; }
+
+- (NSUInteger)selectedCount { return self.tableView.indexPathsForSelectedRows.count; }
+
+- (void)updateBars {
+    BOOL ed = self.tableView.isEditing;
+    if (ed) {
+        BOOL all = _files.count > 0 && [self selectedCount] == _files.count;
+        self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
+            initWithTitle:all ? LMT(@"Bỏ chọn tất cả", @"Select none") : LMT(@"Chọn tất cả", @"Select all")
+            style:UIBarButtonItemStylePlain target:self action:@selector(toggleAll)];
+        self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
+            initWithTitle:LMT(@"Xong", @"Done") style:UIBarButtonItemStyleDone target:self action:@selector(toggleEdit)];
+        NSUInteger n = [self selectedCount];
+        UIBarButtonItem *del = [[UIBarButtonItem alloc]
+            initWithTitle:n ? [NSString stringWithFormat:LMT(@"Xóa (%lu)", @"Delete (%lu)"), (unsigned long)n] : LMT(@"Xóa", @"Delete")
+            style:UIBarButtonItemStylePlain target:self action:@selector(deleteSelected)];
+        del.tintColor = UIColor.systemRedColor;
+        del.enabled = n > 0;
+        UIBarButtonItem *flex = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil];
+        UIBarButtonItem *share = [[UIBarButtonItem alloc]
+            initWithTitle:LMT(@"Chia sẻ", @"Share") style:UIBarButtonItemStylePlain target:self action:@selector(shareSelected)];
+        share.enabled = n > 0;
+        self.toolbarItems = @[share, flex, del];
+        [self.navigationController setToolbarHidden:NO animated:YES];
+    } else {
+        self.navigationItem.leftBarButtonItem = nil;
+        self.navigationItem.rightBarButtonItem = _files.count
+            ? [[UIBarButtonItem alloc] initWithTitle:LMT(@"Chọn", @"Select") style:UIBarButtonItemStylePlain target:self action:@selector(toggleEdit)]
+            : nil;
+        [self.navigationController setToolbarHidden:YES animated:YES];
+    }
+}
+
+- (void)toggleEdit {
+    [_player stop]; _player = nil; _playing = nil;
+    [self.tableView setEditing:!self.tableView.isEditing animated:YES];
+    [self.tableView reloadData];
+    [self updateBars];
+}
+
+- (void)toggleAll {
+    NSInteger n = (NSInteger)_files.count;
+    if ([self selectedCount] == (NSUInteger)n) {
+        for (NSInteger i = 0; i < n; i++) [self.tableView deselectRowAtIndexPath:[NSIndexPath indexPathForRow:i inSection:1] animated:NO];
+    } else {
+        for (NSInteger i = 0; i < n; i++) [self.tableView selectRowAtIndexPath:[NSIndexPath indexPathForRow:i inSection:1] animated:NO scrollPosition:UITableViewScrollPositionNone];
+    }
+    [self updateBars];
+}
+
+- (NSArray<NSURL *> *)selectedFiles {
+    NSMutableArray *a = [NSMutableArray array];
+    for (NSIndexPath *ip in self.tableView.indexPathsForSelectedRows) if (ip.section == 1 && (NSUInteger)ip.row < _files.count) [a addObject:_files[ip.row]];
+    return a;
+}
+
+- (void)shareSelected {
+    NSArray *f = [self selectedFiles];
+    if (!f.count) return;
+    UIActivityViewController *vc = [[UIActivityViewController alloc] initWithActivityItems:f applicationActivities:nil];
+    vc.popoverPresentationController.barButtonItem = self.toolbarItems.firstObject;
+    [self presentViewController:vc animated:YES completion:nil];
+}
+
+- (void)deleteSelected {
+    NSArray<NSURL *> *f = [self selectedFiles];
+    if (!f.count) return;
+    NSString *msg = [NSString stringWithFormat:LMT(@"Xóa %lu bản ghi đã chọn? Không thể hoàn tác.", @"Delete %lu selected recordings? This cannot be undone."), (unsigned long)f.count];
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:LMT(@"Xóa bản ghi", @"Delete recordings") message:msg preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:LMT(@"Hủy", @"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:LMT(@"Xóa", @"Delete") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x) {
+        for (NSURL *u in f) [NSFileManager.defaultManager removeItemAtURL:u error:nil];
+        [self reload];
+        [self.tableView setEditing:NO animated:YES];
+        [self updateBars];
+    }]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+
+- (void)tableView:(UITableView *)tv didDeselectRowAtIndexPath:(NSIndexPath *)ip { if (tv.isEditing) [self updateBars]; }
 
 - (void)reload {
     NSArray *items = [NSFileManager.defaultManager contentsOfDirectoryAtURL:LMCallRecDirectory()
@@ -175,6 +259,7 @@ static void StyleCell(UITableViewCell *c) {
         return [b.lastPathComponent compare:a.lastPathComponent];
     }];
     [self.tableView reloadData];
+    [self updateBars];
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 2; }
@@ -239,11 +324,12 @@ static void StyleCell(UITableViewCell *c) {
     share.frame = CGRectMake(0, 0, 44, 44);
     share.tag = ip.row;
     [share addTarget:self action:@selector(shareTapped:) forControlEvents:UIControlEventTouchUpInside];
-    cell.accessoryView = share;
+    cell.accessoryView = tv.isEditing ? nil : share;
     return cell;
 }
 
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
+    if (tv.isEditing) { [self updateBars]; return; }
     [tv deselectRowAtIndexPath:ip animated:YES];
     if (ip.section != 1 || _files.count == 0) return;
     NSURL *u = _files[ip.row];
@@ -695,7 +781,7 @@ static const NSUInteger kPresetCount = sizeof(kPresets) / sizeof(kPresets[0]);
 
     // Entry button
     LMCard *entry = [[LMCard alloc] initWithSymbol:@"slider.horizontal.3" c1:[UIColor colorWithRed:0.45 green:0.45 blue:0.55 alpha:1] c2:[UIColor colorWithRed:0.25 green:0.28 blue:0.38 alpha:1]
-        title:LMT(@"Nút Lumen ở màn hình chính", @"Lumen Button on Main Screen")
+        title:LMT(@"Nút Dép Lào ở màn hình chính", @"Dép Lào Button on Main Screen")
         subtitle:LMT(@"Hiện cạnh biểu tượng quét mã", @"Shown next to the QR icon")
         toggle:YES chevron:NO];
     entry.toggle.on = LMEntryEnabled();
@@ -724,7 +810,7 @@ static const NSUInteger kPresetCount = sizeof(kPresets) / sizeof(kPresets[0]);
     foot.textAlignment = NSTextAlignmentCenter;
     foot.font = [UIFont systemFontOfSize:12];
     foot.textColor = [UIColor colorWithWhite:1 alpha:0.4];
-    foot.text = [NSString stringWithFormat:@"© 2026 %@ · MIT License\nfishhook © Facebook, Inc. (BSD)", LM_AUTHOR];
+    foot.text = [NSString stringWithFormat:@"© 2026 %@ · MIT License\n%@\nfishhook © Facebook, Inc. (BSD)", LM_AUTHOR, LM_CONTACT];
     [_stack addArrangedSubview:foot];
 }
 

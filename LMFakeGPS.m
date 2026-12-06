@@ -1,4 +1,4 @@
-// Lumen — © 2026 chauhungphong2020 — MIT License
+// Dép Lào — © 2026 Châu Phong — MIT License
 //
 // Fake GPS: replaces the location Zalo receives from CoreLocation.
 // Hooks -[CLLocationManager location] and the delegate callbacks
@@ -132,7 +132,7 @@ void LMFakeGPSInstall(void) {
     Class mgr = [CLLocationManager class];
     Swizzle(mgr, @selector(location), (IMP)HookLocation, AliasLocation());
     Swizzle(mgr, @selector(setDelegate:), (IMP)HookSetDelegate, AliasSetDelegate());
-    NSLog(@"[Lumen][GPS] installed (enabled=%d)", LMFakeGPSEnabled());
+    NSLog(@"[DepLao][GPS] installed (enabled=%d)", LMFakeGPSEnabled());
 }
 
 #pragma mark - Map picker

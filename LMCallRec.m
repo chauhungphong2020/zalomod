@@ -1,4 +1,4 @@
-// Lumen — © 2026 chauhungphong2020 — MIT License
+// Dép Lào — © 2026 Châu Phong — MIT License
 //
 // Call recorder: saves Zalo voice calls to a local stereo .m4a
 //   left channel  = your microphone, right channel = the other person.
@@ -24,7 +24,7 @@ void LMCallRecSetAnyUnit(BOOL on) { LMSetBool(kAny, on); }
 
 NSURL *LMCallRecDirectory(void) {
     NSURL *base = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask].firstObject;
-    NSURL *dir = [[base URLByAppendingPathComponent:@"Lumen" isDirectory:YES] URLByAppendingPathComponent:@"CallRecords" isDirectory:YES];
+    NSURL *dir = [[base URLByAppendingPathComponent:@"DepLao" isDirectory:YES] URLByAppendingPathComponent:@"CallRecords" isDirectory:YES];
     [NSFileManager.defaultManager createDirectoryAtURL:dir withIntermediateDirectories:YES attributes:nil error:nil];
     return dir;
 }
@@ -174,7 +174,7 @@ static void Drain(BOOL final) {
                                         AVNumberOfChannelsKey: @2, AVEncoderBitRateKey: @96000 };
             NSError *err = nil;
             gFile = [[AVAudioFile alloc] initForWriting:gURL settings:settings commonFormat:AVAudioPCMFormatFloat32 interleaved:NO error:&err];
-            if (!gFile) { NSLog(@"[Lumen][Rec] cannot create file: %@", err); gURL = nil; return; }
+            if (!gFile) { NSLog(@"[DepLao][Rec] cannot create file: %@", err); gURL = nil; return; }
             gWritten = 0;
         }
         AVAudioPCMBuffer *pcm = [[AVAudioPCMBuffer alloc] initWithPCMFormat:gFile.processingFormat frameCapacity:chunk];
@@ -182,7 +182,7 @@ static void Drain(BOOL final) {
         RingPop(&gMic, pcm.floatChannelData[0], chunk);
         RingPop(&gSpk, pcm.floatChannelData[1], chunk);
         NSError *we = nil;
-        if (![gFile writeFromBuffer:pcm error:&we]) { NSLog(@"[Lumen][Rec] write failed: %@", we); break; }
+        if (![gFile writeFromBuffer:pcm error:&we]) { NSLog(@"[DepLao][Rec] write failed: %@", we); break; }
         gWritten += chunk;
         n -= chunk;
     }
@@ -342,6 +342,6 @@ void LMCallRecInstall(void) {
             { "AudioUnitSetProperty",          (void *)H_SetProp, (void **)&o_SetProp },
         };
         int rc = rebind_symbols(r, sizeof(r) / sizeof(r[0]));
-        NSLog(@"[Lumen][Rec] installed (rebind=%d enabled=%d)", rc, LMCallRecEnabled());
+        NSLog(@"[DepLao][Rec] installed (rebind=%d enabled=%d)", rc, LMCallRecEnabled());
     });
 }

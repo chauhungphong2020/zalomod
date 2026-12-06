@@ -1,4 +1,4 @@
-// Lumen — © 2026 chauhungphong2020 — MIT License
+// Dép Lào — © 2026 Châu Phong — MIT License
 //
 // Lets screenshots / screen recordings of Zalo show real content (your own screen):
 //  1. -[UIScreen isCaptured] reports NO, so UI that blanks itself while captured stays visible.
@@ -40,5 +40,5 @@ static void HookSetSecure(UITextField *self, SEL _cmd, BOOL secure) {
 void LMScreenGuardInstall(void) {
     BOOL a = Swizzle(UIScreen.class, @selector(isCaptured), (IMP)HookIsCaptured, AliasCaptured());
     BOOL b = Swizzle(UITextField.class, @selector(setSecureTextEntry:), (IMP)HookSetSecure, AliasSecure());
-    NSLog(@"[Lumen][Screen] installed (isCaptured=%d secure=%d enabled=%d)", a, b, LMScreenGuardEnabled());
+    NSLog(@"[DepLao][Screen] installed (isCaptured=%d secure=%d enabled=%d)", a, b, LMScreenGuardEnabled());
 }

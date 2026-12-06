@@ -1,7 +1,7 @@
-// Lumen — © 2026 chauhungphong2020 — MIT License
+// Dép Lào — © 2026 Châu Phong — MIT License
 //
 // Entry button: a small icon placed next to the QR / "+" icons of Zalo's main
-// header that opens the Lumen dashboard. It lives on the window (above Zalo's
+// header that opens the Dép Lào dashboard. It lives on the window (above Zalo's
 // own views) and only shows on the main screens. If the header icons cannot be
 // found, a draggable floating button is used instead.
 
@@ -209,6 +209,6 @@ void LMEntryInstall(void) {
         if (!m || class_getInstanceMethod(cls, alias)) return;
         class_addMethod(cls, alias, method_getImplementation(m), method_getTypeEncoding(m));
         method_setImplementation(m, (IMP)HookViewDidAppear);
-        NSLog(@"[Lumen][Entry] installed");
+        NSLog(@"[DepLao][Entry] installed");
     });
 }

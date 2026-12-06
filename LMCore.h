@@ -1,9 +1,10 @@
-// Lumen — © 2026 chauhungphong2020 — MIT License
+// Dép Lào — © 2026 Châu Phong — MIT License
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 
-#define LM_BRAND   @"Lumen"
-#define LM_AUTHOR  @"chauhungphong2020"
+#define LM_BRAND   @"Dép Lào"
+#define LM_CONTACT @"Zalo: 0833434322"
+#define LM_AUTHOR  @"Châu Phong"
 #define LM_VERSION @"1.0.0"
 
 #ifdef __cplusplus

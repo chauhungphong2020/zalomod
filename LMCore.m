@@ -1,4 +1,4 @@
-// Lumen — © 2026 chauhungphong2020 — MIT License
+// Dép Lào — © 2026 Châu Phong — MIT License
 #import "LMCore.h"
 
 static NSString * const kLangKey = @"lm_lang_vi";
@@ -54,7 +54,7 @@ void LMLog(NSString *fmt, ...) {
     va_list ap; va_start(ap, fmt);
     NSString *msg = [[NSString alloc] initWithFormat:fmt arguments:ap];
     va_end(ap);
-    NSLog(@"[Lumen] %@", msg);
+    NSLog(@"[DepLao] %@", msg);
     static dispatch_once_t once;
     dispatch_once(&once, ^{ gLog = [NSMutableArray array]; gLogQ = dispatch_queue_create("lumen.log", DISPATCH_QUEUE_SERIAL); });
     NSDateFormatter *f = nil;

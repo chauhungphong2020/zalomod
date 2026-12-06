@@ -8,6 +8,7 @@ static void LumenInit(void) {
         LMFakeGPSInstall();
         LMCallRecInstall();
         LMScreenGuardInstall();
+        LMAntiRecallInstall();
         LMEntryInstall();
     }
 }

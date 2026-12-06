@@ -19,6 +19,9 @@ void LMSetBool(NSString *key, BOOL value);
 UIViewController *LMTopViewController(void);
 UIColor *LMAccent(void);
 UIColor *LMAccent2(void);
+void LMLog(NSString *fmt, ...) NS_FORMAT_FUNCTION(1, 2);   // in-app debug log (also NSLog)
+NSString *LMLogText(void);
+void LMLogClear(void);
 
 #pragma mark Fake GPS
 void LMFakeGPSInstall(void);
@@ -38,6 +41,11 @@ void LMCallRecSetEnabled(BOOL on);
 BOOL LMCallRecAnyUnit(void);
 void LMCallRecSetAnyUnit(BOOL on);
 NSURL *LMCallRecDirectory(void);
+
+#pragma mark Anti-recall
+void LMAntiRecallInstall(void);
+BOOL LMAntiRecallEnabled(void);
+void LMAntiRecallSetEnabled(BOOL on);
 
 #pragma mark Screenshot guard
 void LMScreenGuardInstall(void);

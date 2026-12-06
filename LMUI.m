@@ -498,6 +498,62 @@ static const NSUInteger kPresetCount = sizeof(kPresets) / sizeof(kPresets[0]);
 
 @end
 
+#pragma mark - Log page
+
+@interface LMLogVC : UIViewController
+@end
+
+@implementation LMLogVC {
+    UITextView *_tv;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = LMT(@"Nhật ký", @"Log");
+    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    LMGradientView *bg = MakeBackground();
+    [self.view addSubview:bg];
+    PinEdges(bg, self.view);
+
+    _tv = [UITextView new];
+    _tv.editable = NO;
+    _tv.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35];
+    _tv.textColor = [UIColor colorWithWhite:1 alpha:0.85];
+    _tv.font = [UIFont monospacedSystemFontOfSize:11 weight:UIFontWeightRegular];
+    _tv.layer.cornerRadius = 14;
+    _tv.textContainerInset = UIEdgeInsetsMake(12, 10, 12, 10);
+    _tv.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:_tv];
+    UILayoutGuide *g = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [_tv.topAnchor constraintEqualToAnchor:g.topAnchor constant:8],
+        [_tv.bottomAnchor constraintEqualToAnchor:g.bottomAnchor constant:-12],
+        [_tv.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:12],
+        [_tv.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-12]]];
+
+    self.navigationItem.rightBarButtonItems = @[
+        [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"square.and.arrow.up"] style:UIBarButtonItemStylePlain target:self action:@selector(share:)],
+        [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"trash"] style:UIBarButtonItemStylePlain target:self action:@selector(clear)],
+        [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"arrow.clockwise"] style:UIBarButtonItemStylePlain target:self action:@selector(reload)]];
+    [self reload];
+}
+
+- (void)reload {
+    NSString *t = LMLogText();
+    _tv.text = t.length ? t : LMT(@"(Chưa có nhật ký)", @"(No log yet)");
+    if (t.length) [_tv scrollRangeToVisible:NSMakeRange(_tv.text.length - 1, 1)];
+}
+
+- (void)clear { LMLogClear(); [self reload]; }
+
+- (void)share:(UIBarButtonItem *)b {
+    UIActivityViewController *vc = [[UIActivityViewController alloc] initWithActivityItems:@[LMLogText()] applicationActivities:nil];
+    vc.popoverPresentationController.barButtonItem = b;
+    [self presentViewController:vc animated:YES completion:nil];
+}
+
+@end
+
 #pragma mark - Dashboard
 
 @interface LMDashboardVC : UIViewController
@@ -619,6 +675,15 @@ static const NSUInteger kPresetCount = sizeof(kPresets) / sizeof(kPresets[0]);
     [rec addTarget:self action:@selector(openRec) forControlEvents:UIControlEventTouchUpInside];
     [_stack addArrangedSubview:rec];
 
+    // Anti-recall
+    LMCard *ar = [[LMCard alloc] initWithSymbol:@"arrow.uturn.backward.circle.fill" c1:[UIColor colorWithRed:0.95 green:0.35 blue:0.65 alpha:1] c2:violet
+        title:LMT(@"Chống thu hồi tin nhắn", @"Anti-Recall")
+        subtitle:LMAntiRecallEnabled() ? LMT(@"Đang bật · giữ tin người khác thu hồi", @"On · keep messages others recall") : off
+        toggle:YES chevron:NO];
+    ar.toggle.on = LMAntiRecallEnabled();
+    ar.onToggle = ^(BOOL isOn) { LMAntiRecallSetEnabled(isOn); [ws rebuild]; };
+    [_stack addArrangedSubview:ar];
+
     // Screenshot
     LMCard *shot = [[LMCard alloc] initWithSymbol:@"camera.viewfinder" c1:violet c2:[UIColor colorWithRed:0.35 green:0.55 blue:1 alpha:1]
         title:LMT(@"Cho phép chụp màn hình", @"Allow Screenshots")
@@ -636,6 +701,14 @@ static const NSUInteger kPresetCount = sizeof(kPresets) / sizeof(kPresets[0]);
     entry.toggle.on = LMEntryEnabled();
     entry.onToggle = ^(BOOL isOn) { LMEntrySetEnabled(isOn); LMEntryRefresh(); };
     [_stack addArrangedSubview:entry];
+
+    // Log
+    LMCard *log = [[LMCard alloc] initWithSymbol:@"doc.text.magnifyingglass" c1:[UIColor colorWithRed:0.45 green:0.45 blue:0.55 alpha:1] c2:[UIColor colorWithRed:0.25 green:0.28 blue:0.38 alpha:1]
+        title:LMT(@"Nhật ký", @"Log")
+        subtitle:LMT(@"Xem và gửi nhật ký để gỡ lỗi", @"View and share the debug log")
+        toggle:NO chevron:YES];
+    [log addTarget:self action:@selector(openLog) forControlEvents:UIControlEventTouchUpInside];
+    [_stack addArrangedSubview:log];
 
     // Language
     UISegmentedControl *seg = [[UISegmentedControl alloc] initWithItems:@[@"Tiếng Việt", @"English"]];
@@ -657,6 +730,7 @@ static const NSUInteger kPresetCount = sizeof(kPresets) / sizeof(kPresets[0]);
 
 - (void)openGPS { [self push:[LMGPSVC new]]; }
 - (void)openRec { [self push:[LMRecordingsVC new]]; }
+- (void)openLog { [self push:[LMLogVC new]]; }
 - (void)langChanged:(UISegmentedControl *)s { LMSetVietnamese(s.selectedSegmentIndex == 0); [self rebuild]; }
 
 @end

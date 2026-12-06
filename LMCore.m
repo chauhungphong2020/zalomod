@@ -44,3 +44,39 @@ UIViewController *LMTopViewController(void) {
     }
     return vc;
 }
+
+#pragma mark - In-app log
+
+static NSMutableArray<NSString *> *gLog;
+static dispatch_queue_t gLogQ;
+
+void LMLog(NSString *fmt, ...) {
+    va_list ap; va_start(ap, fmt);
+    NSString *msg = [[NSString alloc] initWithFormat:fmt arguments:ap];
+    va_end(ap);
+    NSLog(@"[Lumen] %@", msg);
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ gLog = [NSMutableArray array]; gLogQ = dispatch_queue_create("lumen.log", DISPATCH_QUEUE_SERIAL); });
+    NSDateFormatter *f = nil;
+    static NSDateFormatter *shared;
+    static dispatch_once_t o2;
+    dispatch_once(&o2, ^{ shared = [NSDateFormatter new]; shared.dateFormat = @"HH:mm:ss"; });
+    f = shared;
+    NSString *line = [NSString stringWithFormat:@"%@  %@", [f stringFromDate:NSDate.date], msg];
+    dispatch_async(gLogQ, ^{
+        [gLog addObject:line];
+        if (gLog.count > 400) [gLog removeObjectsInRange:NSMakeRange(0, gLog.count - 400)];
+    });
+}
+
+NSString *LMLogText(void) {
+    if (!gLogQ) return @"";
+    __block NSString *t = @"";
+    dispatch_sync(gLogQ, ^{ t = [gLog componentsJoinedByString:@"\n"]; });
+    return t;
+}
+
+void LMLogClear(void) {
+    if (!gLogQ) return;
+    dispatch_sync(gLogQ, ^{ [gLog removeAllObjects]; });
+}

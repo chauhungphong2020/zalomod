@@ -1,4 +1,4 @@
-name: Build Lumen
+name: Build Dep Lao
 
 on:
   workflow_dispatch:
@@ -33,15 +33,15 @@ jobs:
           make clean
           make FINALPACKAGE=1
           mkdir -p dist
-          cp .theos/obj/Lumen.dylib dist/Lumen.dylib
-          file dist/Lumen.dylib
-          lipo -archs dist/Lumen.dylib
+          cp .theos/obj/DepLao.dylib dist/DepLao.dylib
+          file dist/DepLao.dylib
+          lipo -archs dist/DepLao.dylib
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Lumen.dylib
-          path: dist/Lumen.dylib
+          name: DepLao.dylib
+          path: dist/DepLao.dylib
 
       - name: Publish GitHub Release
         if: github.ref == 'refs/heads/main'
@@ -56,7 +56,7 @@ jobs:
             git push origin "refs/tags/$TAG"
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/Lumen.dylib --clobber
+            gh release upload "$TAG" dist/DepLao.dylib --clobber
           else
-            gh release create "$TAG" dist/Lumen.dylib --title "Lumen $TAG" --notes "Lumen $TAG" --target "$GITHUB_SHA"
+            gh release create "$TAG" dist/DepLao.dylib --title "DepLao $TAG" --notes "DepLao $TAG" --target "$GITHUB_SHA"
           fi

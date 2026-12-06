@@ -120,6 +120,56 @@ static UIButton *MakeButton(CGFloat size, BOOL floating) {
     return b;
 }
 
+#pragma mark - Row inside Zalo settings
+
+static NSInteger const kFootTag = 0x4C4D4654;   // "LMFT"
+
+static UITableView *FindTable(UIView *v, int depth) {
+    if ([v isKindOfClass:[UITableView class]]) return (UITableView *)v;
+    if (depth > 4) return nil;
+    for (UIView *s in v.subviews) { UITableView *t = FindTable(s, depth + 1); if (t) return t; }
+    return nil;
+}
+
+static BOOL IsZaloSettings(UIViewController *vc) {
+    NSString *cn = NSStringFromClass(vc.class);
+    if ([cn hasPrefix:@"LM"]) return NO;
+    if ([cn isEqualToString:@"AccountSettingUI40ViewController"]) return YES;
+    NSString *t = vc.title ?: vc.navigationItem.title;
+    if (!t.length) return NO;
+    t = t.lowercaseString;
+    return [t isEqualToString:@"cài đặt"] || [t isEqualToString:@"settings"];
+}
+
+// Adds a "Dép Lào" button at the end of Zalo's settings list, so the dashboard
+// stays reachable even when the header icon is switched off.
+static void AddSettingsRow(UIViewController *vc) {
+    if (!vc.isViewLoaded || !vc.view.window) return;
+    UITableView *tv = FindTable(vc.view, 0);
+    if (!tv) return;
+    UIView *cur = tv.tableFooterView;
+    if (cur.tag == kFootTag) return;
+    CGFloat w = tv.bounds.size.width > 0 ? tv.bounds.size.width : vc.view.bounds.size.width;
+    CGFloat oldH = cur ? cur.frame.size.height : 0;
+    UIView *box = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, oldH + 76)];
+    box.tag = kFootTag;
+    box.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    if (cur) { cur.frame = CGRectMake(0, 0, w, oldH); cur.autoresizingMask = UIViewAutoresizingFlexibleWidth; [box addSubview:cur]; }
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+    b.frame = CGRectMake(16, oldH + 16, w - 32, 48);
+    b.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    b.layer.cornerRadius = 12;
+    b.backgroundColor = LMAccent();
+    b.tintColor = UIColor.whiteColor;
+    [b setImage:[UIImage systemImageNamed:@"slider.horizontal.3"] forState:UIControlStateNormal];
+    [b setTitle:[NSString stringWithFormat:@"  %@ — %@", LM_BRAND, LMT(@"Cài đặt", @"Settings")] forState:UIControlStateNormal];
+    [b setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    b.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    [b addTarget:[LMEntryTarget shared] action:@selector(open) forControlEvents:UIControlEventTouchUpInside];
+    [box addSubview:b];
+    tv.tableFooterView = box;
+}
+
 #pragma mark - Placement
 
 static void Update(UIViewController *vc) {
@@ -128,6 +178,7 @@ static void Update(UIViewController *vc) {
         [vc isKindOfClass:[UISplitViewController class]] || [vc isKindOfClass:[UIPageViewController class]]) return;
     UIWindow *win = vc.view.window;
     if (!win) return;
+    if (IsZaloSettings(vc)) AddSettingsRow(vc);   // always, even if the header icon is off
 
     if (!LMEntryEnabled()) {
         UIView *old = FindButton(win, 0);

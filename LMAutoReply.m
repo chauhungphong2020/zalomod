@@ -74,11 +74,13 @@ static void SendText(NSString *text, NSString *thread) {
         NSArray *items = [res isKindOfClass:[NSArray class]] ? res : (res ? @[res] : @[]);
         if (!items.count) { LMLog(@"auto-reply: no chat entity created"); return; }
         NSMethodSignature *sig = [mgr methodSignatureForSelector:snd];
-        for (id chat in items) {
+        for (id item in items) {
+            __unsafe_unretained id chat = item;
+            __unsafe_unretained id thr = thread;
             NSInvocation *inv = [NSInvocation invocationWithMethodSignature:sig];
             inv.target = mgr; inv.selector = snd;
             [inv setArgument:&chat atIndex:2];
-            [inv setArgument:&thread atIndex:3];
+            [inv setArgument:&thr atIndex:3];
             BOOL no = NO; [inv setArgument:&no atIndex:4];
             NSUInteger sz = 0; NSGetSizeAndAlignment([sig getArgumentTypeAtIndex:5], &sz, NULL);
             void *zero = calloc(1, MAX(sz, 8)); [inv setArgument:zero atIndex:5]; free(zero);
@@ -120,7 +122,7 @@ static void AskAI(NSString *incoming, void (^done)(NSString *)) {
 
 #pragma mark - Incoming
 
-static void Handle(id chat) {
+static void HandleIncoming(id chat) {
     if (!LMAutoReplyEnabled()) return;
     NSString *from = [KV(chat, @"fuid") description];
     NSString *msg = KV(chat, @"message");
@@ -157,7 +159,7 @@ static void HookIncoming(id self, SEL _cmd, id chat, BOOL ignore) {
     SEL alias = sel_registerName("lm_orig_processIncomingAlertWithChatEntity:ignoreCheckNotification:");
     void (*orig)(id, SEL, id, BOOL) = (void (*)(id, SEL, id, BOOL))[self methodForSelector:alias];
     if (orig) orig(self, alias, chat, ignore);
-    @try { Handle(chat); } @catch (__unused NSException *e) {}
+    @try { HandleIncoming(chat); } @catch (__unused NSException *e) {}
 }
 
 void LMAutoReplyInstall(void) {

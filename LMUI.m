@@ -437,7 +437,7 @@ static void StyleCell(UITableViewCell *c) {
         cell.accessoryView = sw;
         return cell;
     }
-    NSArray *keys, *titles, *holders;
+    NSArray *keys, *titles;
     if (ip.section == 1) {
         keys = @[@"text", @"cool"];
         titles = @[LMT(@"Nội dung", @"Text"), LMT(@"Khoảng chờ (phút)", @"Cool-down (min)")];
@@ -445,7 +445,6 @@ static void StyleCell(UITableViewCell *c) {
         keys = @[@"url", @"model", @"key", @"prompt"];
         titles = @[@"API URL", @"Model", @"API key", LMT(@"Lời nhắc", @"Prompt")];
     }
-    holders = nil;
     NSString *key = keys[ip.row];
     cell.textLabel.text = titles[ip.row];
     cell.textLabel.font = [UIFont systemFontOfSize:14];

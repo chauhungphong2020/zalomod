@@ -9,6 +9,7 @@ static void DepLaoInit(void) {
         LMCallRecInstall();
         LMScreenGuardInstall();
         LMAntiRecallInstall();
+        LMAutoReplyInstall();
         LMEntryInstall();
     }
 }

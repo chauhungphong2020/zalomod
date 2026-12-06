@@ -1,0 +1,62 @@
+name: Build Dep Lao
+
+on:
+  workflow_dispatch:
+  push:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lumen-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Theos
+        uses: waruhachi/theos-action@v2.4.6
+        with:
+          theos-src: waruhachi/theos
+          theos-branch: main
+          sdks-src: waruhachi/sdks
+          sdks-branch: main
+
+      - name: Build universal arm64/arm64e dylib
+        shell: bash
+        run: |
+          set -euo pipefail
+          make clean
+          make FINALPACKAGE=1
+          mkdir -p dist
+          cp .theos/obj/DepLao.dylib dist/DepLao.dylib
+          file dist/DepLao.dylib
+          lipo -archs dist/DepLao.dylib
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DepLao.dylib
+          path: dist/DepLao.dylib
+
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(tr -d '\r\n ' < VERSION)"
+          TAG="v$VERSION"
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            git tag "$TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$TAG"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/DepLao.dylib --clobber
+          else
+            gh release create "$TAG" dist/DepLao.dylib --title "DepLao $TAG" --notes "DepLao $TAG" --target "$GITHUB_SHA"
+          fi

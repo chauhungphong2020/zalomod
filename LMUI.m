@@ -377,6 +377,106 @@ static void StyleCell(UITableViewCell *c) {
 
 @end
 
+#pragma mark - Auto reply page
+
+@interface LMAutoReplyVC : UITableViewController <UITextFieldDelegate>
+@end
+
+@implementation LMAutoReplyVC
+
+- (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = LMT(@"Trả lời tự động", @"Auto Reply");
+    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    self.tableView.backgroundView = MakeBackground();
+    self.tableView.backgroundColor = UIColor.clearColor;
+    self.tableView.separatorColor = [UIColor colorWithWhite:1 alpha:0.1];
+    self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+}
+
+// sections: 0 switches, 1 fixed reply + cool-down, 2 AI settings
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return s == 0 ? 2 : (s == 1 ? 2 : 4); }
+
+- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s {
+    if (s == 1) return LMT(@"Nội dung trả lời cố định", @"Fixed reply");
+    if (s == 2) return LMT(@"AI (tùy chọn)", @"AI (optional)");
+    return nil;
+}
+- (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
+    if (s == 0) return LMT(@"Chỉ trả lời chat 1-1, không trả lời nhóm. Mỗi người tối đa 1 tin trong khoảng chờ, tối đa 30 tin tự động mỗi giờ. Người nhận sẽ thấy tin do bạn gửi, hãy dùng có trách nhiệm.",
+                           @"Private chats only, never groups. At most one reply per person per cool-down and 30 auto replies per hour. Recipients see these as your messages, so use it responsibly.");
+    if (s == 2) return LMT(@"Dùng API tương thích OpenAI với khóa của bạn. Nội dung tin nhắn đến sẽ được gửi tới dịch vụ AI bạn chọn.",
+                           @"Uses an OpenAI-compatible API with your own key. Incoming message text is sent to the AI service you choose.");
+    return nil;
+}
+- (void)tableView:(UITableView *)tv willDisplayHeaderView:(UIView *)v forSection:(NSInteger)s {
+    if ([v isKindOfClass:[UITableViewHeaderFooterView class]]) ((UITableViewHeaderFooterView *)v).textLabel.textColor = [UIColor colorWithWhite:1 alpha:0.6];
+}
+- (void)tableView:(UITableView *)tv willDisplayFooterView:(UIView *)v forSection:(NSInteger)s {
+    if ([v isKindOfClass:[UITableViewHeaderFooterView class]]) ((UITableViewHeaderFooterView *)v).textLabel.textColor = [UIColor colorWithWhite:1 alpha:0.5];
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
+    UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    StyleCell(cell);
+    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    if (ip.section == 0) {
+        UISwitch *sw = [UISwitch new]; sw.onTintColor = LMAccent();
+        if (ip.row == 0) {
+            cell.textLabel.text = LMT(@"Bật trả lời tự động", @"Enable auto reply");
+            sw.on = LMAutoReplyEnabled();
+            [sw addTarget:self action:@selector(onChanged:) forControlEvents:UIControlEventValueChanged];
+        } else {
+            cell.textLabel.text = LMT(@"Dùng AI để soạn câu trả lời", @"Use AI to write the reply");
+            sw.on = LMAutoReplyAI();
+            [sw addTarget:self action:@selector(aiChanged:) forControlEvents:UIControlEventValueChanged];
+        }
+        cell.accessoryView = sw;
+        return cell;
+    }
+    NSArray *keys, *titles, *holders;
+    if (ip.section == 1) {
+        keys = @[@"text", @"cool"];
+        titles = @[LMT(@"Nội dung", @"Text"), LMT(@"Khoảng chờ (phút)", @"Cool-down (min)")];
+    } else {
+        keys = @[@"url", @"model", @"key", @"prompt"];
+        titles = @[@"API URL", @"Model", @"API key", LMT(@"Lời nhắc", @"Prompt")];
+    }
+    holders = nil;
+    NSString *key = keys[ip.row];
+    cell.textLabel.text = titles[ip.row];
+    cell.textLabel.font = [UIFont systemFontOfSize:14];
+    cell.textLabel.textColor = [UIColor colorWithWhite:1 alpha:0.6];
+    UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(0, 0, 190, 36)];
+    f.text = LMAutoReplyGet(key);
+    f.textColor = UIColor.whiteColor;
+    f.textAlignment = NSTextAlignmentRight;
+    f.font = [UIFont systemFontOfSize:15];
+    f.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    f.autocorrectionType = UITextAutocorrectionTypeNo;
+    f.secureTextEntry = [key isEqualToString:@"key"];
+    f.keyboardType = [key isEqualToString:@"cool"] ? UIKeyboardTypeNumberPad : ([key isEqualToString:@"url"] ? UIKeyboardTypeURL : UIKeyboardTypeDefault);
+    f.accessibilityIdentifier = key;
+    f.delegate = self;
+    f.returnKeyType = UIReturnKeyDone;
+    cell.accessoryView = f;
+    return cell;
+}
+
+- (void)textFieldDidEndEditing:(UITextField *)f {
+    NSString *k = f.accessibilityIdentifier;
+    if (k) LMAutoReplySet(k, [f.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]);
+}
+- (BOOL)textFieldShouldReturn:(UITextField *)f { [f resignFirstResponder]; return YES; }
+- (void)viewWillDisappear:(BOOL)a { [super viewWillDisappear:a]; [self.view endEditing:YES]; }
+- (void)onChanged:(UISwitch *)s { LMAutoReplySetEnabled(s.isOn); }
+- (void)aiChanged:(UISwitch *)s { LMAutoReplySetAI(s.isOn); }
+
+@end
+
 #pragma mark - Fake GPS page
 
 typedef struct { const char *vi; const char *en; double lat; double lon; } Preset;
@@ -770,6 +870,16 @@ static const NSUInteger kPresetCount = sizeof(kPresets) / sizeof(kPresets[0]);
     ar.onToggle = ^(BOOL isOn) { LMAntiRecallSetEnabled(isOn); [ws rebuild]; };
     [_stack addArrangedSubview:ar];
 
+    // Auto reply
+    LMCard *arp = [[LMCard alloc] initWithSymbol:@"bubble.left.and.text.bubble.right.fill" c1:[UIColor colorWithRed:0.25 green:0.7 blue:1 alpha:1] c2:[UIColor colorWithRed:0.4 green:0.45 blue:1 alpha:1]
+        title:LMT(@"Trả lời tự động", @"Auto Reply")
+        subtitle:LMAutoReplyEnabled() ? (LMAutoReplyAI() ? LMT(@"Đang bật · AI soạn câu trả lời", @"On · AI-written replies") : LMT(@"Đang bật · trả lời cố định", @"On · fixed reply")) : off
+        toggle:YES chevron:NO];
+    arp.toggle.on = LMAutoReplyEnabled();
+    arp.onToggle = ^(BOOL isOn) { LMAutoReplySetEnabled(isOn); [ws rebuild]; };
+    [arp addTarget:self action:@selector(openAutoReply) forControlEvents:UIControlEventTouchUpInside];
+    [_stack addArrangedSubview:arp];
+
     // Screenshot
     LMCard *shot = [[LMCard alloc] initWithSymbol:@"camera.viewfinder" c1:violet c2:[UIColor colorWithRed:0.35 green:0.55 blue:1 alpha:1]
         title:LMT(@"Cho phép chụp màn hình", @"Allow Screenshots")
@@ -817,6 +927,7 @@ static const NSUInteger kPresetCount = sizeof(kPresets) / sizeof(kPresets[0]);
 - (void)openGPS { [self push:[LMGPSVC new]]; }
 - (void)openRec { [self push:[LMRecordingsVC new]]; }
 - (void)openLog { [self push:[LMLogVC new]]; }
+- (void)openAutoReply { [self push:[LMAutoReplyVC new]]; }
 - (void)langChanged:(UISegmentedControl *)s { LMSetVietnamese(s.selectedSegmentIndex == 0); [self rebuild]; }
 
 @end

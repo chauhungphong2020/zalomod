@@ -23,11 +23,18 @@ void LMAntiRecallSetEnabled(BOOL on) { LMSetBool(kEnabled, on); }
 
 #pragma mark - Who sent it?
 
-static NSString *MyUid(void) {
+NSString *LMMyUid(void);
+static NSString *MyUid(void) { return LMMyUid(); }
+NSString *LMMyUid(void) {
     Class c = objc_getClass("ZDBDeleteConfigBuilder");
     SEL s = sel_registerName("currentUid");
     if (c && [c respondsToSelector:s]) {
         id v = [c performSelector:s];
+        // currentUid is exposed as a block property: call it to get the string.
+        if (v && [NSStringFromClass([v class]) containsString:@"Block"]) {
+            id r = ((id (^)(void))v)();
+            return r ? [r description] : nil;
+        }
         if (v) return [v description];
     }
     return nil;
@@ -85,7 +92,7 @@ static SEL AliasFor(SEL s) {
 }
 
 #define LM_AR_MAX 8
-typedef struct { Class cls; SEL sel; unsigned n; char kind[LM_AR_MAX]; } HookInfo;
+typedef struct { Class cls; SEL sel; unsigned n; char kind[LM_AR_MAX]; BOOL observe; } HookInfo;
 // Hook info is looked up by (class chain, selector) at call time.
 static NSMutableDictionary<NSString *, NSData *> *gInfo;
 
@@ -122,11 +129,11 @@ static uintptr_t GenericHook(id self, SEL _cmd, W a1, W a2, W a3, W a4, W a5, W 
     }
 
     BOOL enabled = LMAntiRecallEnabled();
-    BOOL block = enabled && from && mine && ![from isEqualToString:mine];
+    BOOL block = enabled && !hi->observe && from && mine && ![from isEqualToString:mine];
     LMLog(@"anti-recall: %c[%@ %s]%@ from=%@ me=%@ -> %@",
           object_isClass(self) ? '+' : '-', NSStringFromClass(object_isClass(self) ? (Class)self : [self class]),
           sel_getName(_cmd), desc, from ?: @"?", mine ?: @"?",
-          !enabled ? @"off" : (block ? @"BLOCKED" : @"allowed"));
+          !enabled ? @"off" : (block ? @"BLOCKED" : (hi->observe ? @"seen" : @"allowed")));
     if (block) {
         for (id b in blocks) ((void (^)(id, id, id, id))b)(nil, nil, nil, nil);
         return 0;
@@ -134,7 +141,7 @@ static uintptr_t GenericHook(id self, SEL _cmd, W a1, W a2, W a3, W a4, W a5, W 
     return orig(self, alias, a1, a2, a3, a4, a5, a6);
 }
 
-static void Hook(const char *clsName, BOOL classMethod, const char *selName) {
+static void HookX(const char *clsName, BOOL classMethod, const char *selName, BOOL observe) {
     Class cls = objc_getClass(clsName);
     if (!cls) { LMLog(@"anti-recall: class %s not found", clsName); return; }
     SEL sel = sel_registerName(selName);
@@ -144,7 +151,7 @@ static void Hook(const char *clsName, BOOL classMethod, const char *selName) {
     unsigned total = method_getNumberOfArguments(m);
     if (total < 3 || total > 2 + 6) { LMLog(@"anti-recall: %s %s has %u args, skipped", clsName, selName, total); return; }
 
-    HookInfo hi = {0}; hi.cls = target; hi.sel = sel; hi.n = total - 2;
+    HookInfo hi = {0}; hi.cls = target; hi.sel = sel; hi.n = total - 2; hi.observe = observe;
     for (unsigned i = 0; i < hi.n; i++) {
         char *t = method_copyArgumentType(m, i + 2);
         char k = 'o';
@@ -178,7 +185,8 @@ static void Hook(const char *clsName, BOOL classMethod, const char *selName) {
     LMLog(@"anti-recall: hooked %c[%s %s]", classMethod ? '+' : '-', clsName, selName);
 }
 
-BOOL LMAntiRecallEnabled(void);
+static void Hook(const char *c, BOOL cm, const char *s) { HookX(c, cm, s, NO); }
+static void Watch(const char *c, BOOL cm, const char *s) { HookX(c, cm, s, YES); }
 
 void LMAntiRecallInstall(void) {
     static dispatch_once_t once;
@@ -188,7 +196,11 @@ void LMAntiRecallInstall(void) {
         Hook("ChatOperationProcessor", NO, "_processUndoMessageWithOperationItem:");
         Hook("ChatOperationProcessor", NO, "_updateUndoInfoWithChatEntity:operationItem:");
         Hook("ChatOperationProcessor", NO, "_processUpdateUndoWithChatEntity:");
-        Hook("ChatOperationProcessor", YES, "undoOperationItemWithChatEntity:");
+        Watch("ChatOperationProcessor", YES, "undoOperationItemWithChatEntity:");   // factory: observe only
+        Watch("ChatOperationProcessor", NO, "_undoOperationItemsWithChatEntity:");
+        Watch("ChatOperationProcessor", NO, "_processOperationWithItem:");
+        Watch("ChatOperationProcessor", NO, "_handleOperationMessageWithChatEntity:itemDict:");
+        Watch("ChatEntity", NO, "preprocessMessageUndo");
         // Chat layer
         Hook("ChatUIManager", YES, "processUndoWithSocketChatEntity:");
         Hook("ChatUIManager", YES, "processUndoMessageWithOperationItem:completion:");

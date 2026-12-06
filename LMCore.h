@@ -48,6 +48,17 @@ void LMAntiRecallInstall(void);
 BOOL LMAntiRecallEnabled(void);
 void LMAntiRecallSetEnabled(BOOL on);
 
+NSString *LMMyUid(void);
+
+#pragma mark Auto reply
+void LMAutoReplyInstall(void);
+BOOL LMAutoReplyEnabled(void);
+void LMAutoReplySetEnabled(BOOL on);
+BOOL LMAutoReplyAI(void);
+void LMAutoReplySetAI(BOOL on);
+NSString *LMAutoReplyGet(NSString *key);   // text, cool, url, model, prompt, key
+void LMAutoReplySet(NSString *key, NSString *value);
+
 #pragma mark Screenshot guard
 void LMScreenGuardInstall(void);
 BOOL LMScreenGuardEnabled(void);
